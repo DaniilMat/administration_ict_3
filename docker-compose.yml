@@ -1,0 +1,91 @@
+services:
+  pg-primary:
+    image: postgres:16
+    container_name: pg-primary
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: notes_db
+    command: >
+      postgres
+      -c wal_level=replica
+      -c max_wal_senders=10
+      -c max_replication_slots=10
+      -c hot_standby=on
+    volumes:
+      - pg_primary_data:/var/lib/postgresql/data
+      - ./postgres/primary/init.sh:/docker-entrypoint-initdb.d/init.sh
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d notes_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  pg-replica:
+    image: postgres:16
+    container_name: pg-replica
+    depends_on:
+      pg-primary:
+        condition: service_healthy
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: notes_db
+    volumes:
+      - pg_replica_data:/var/lib/postgresql/data
+      - ./postgres/replica/entrypoint.sh:/custom-entrypoint.sh
+    entrypoint: ["/bin/bash", "/custom-entrypoint.sh"]
+    ports:
+      - "5433:5432"
+
+  app:
+    build: ./app
+    container_name: notes-app
+    depends_on:
+      - pg-primary
+      - pg-replica
+    environment:
+      PRIMARY_DSN: "postgresql://app:app@pg-primary:5432/notes_db"
+      REPLICA_DSN: "postgresql://app:app@pg-replica:5432/notes_db"
+    ports:
+      - "8000:8000"
+
+  pg-exporter-primary:
+    image: prometheuscommunity/postgres-exporter:latest
+    container_name: pg-exporter-primary
+    environment:
+      DATA_SOURCE_NAME: "postgresql://app:app@pg-primary:5432/notes_db?sslmode=disable"
+    ports:
+      - "9187:9187"
+    depends_on:
+      - pg-primary
+
+  pg-exporter-replica:
+    image: prometheuscommunity/postgres-exporter:latest
+    container_name: pg-exporter-replica
+    environment:
+      DATA_SOURCE_NAME: "postgresql://app:app@pg-replica:5432/notes_db?sslmode=disable"
+    ports:
+      - "9188:9187"
+    depends_on:
+      - pg-replica
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana
+    container_name: grafana
+    ports:
+      - "3000:3000"
+
+volumes:
+  pg_primary_data:
+  pg_replica_data:

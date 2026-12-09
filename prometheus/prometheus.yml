@@ -1,0 +1,11 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: 'pg-primary'
+    static_configs:
+      - targets: ['pg-exporter-primary:9187']
+
+  - job_name: 'pg-replica'
+    static_configs:
+      - targets: ['pg-exporter-replica:9187']
