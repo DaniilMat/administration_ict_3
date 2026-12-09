@@ -25,7 +25,7 @@
 
 `docker-compose.yml`:
 
-![](3.png)
+![](images/3.png)
 
 - Параметры `wal_level=replica`, `max_wal_senders` и `max_replication_slots` в `command` у `pg-primary` включают саму отправку WAL-логов на реплику.
 - `hot_standby=on` на `pg-replica` делает реплику доступной на чтение (без него она только принимает WAL, но не отвечает на `SELECT`).
@@ -37,7 +37,7 @@
 
 Проверил запись в primary и чтение с реплики:
 
-![](5.png)
+![](images/5.png)
 
 ## 2 Python-сервис
 
@@ -45,7 +45,7 @@
 
 Добавил сервис `app` в `docker-compose.yml`:
 
-![](6.png)
+![](images/6.png)
 
 Веб-сервис:
 
@@ -55,7 +55,7 @@
 
 Локально Docker реплицирует за миллисекунды, поэтому включил искусственную задержку `5s` на реплике:
 
-![](8.png)
+![](images/8.png)
 
 Воспроизвел лаг и измерил его через SQL:
 
